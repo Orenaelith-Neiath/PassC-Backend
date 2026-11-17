@@ -6,3 +6,42 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+model User {
+  id           String     @id @default(cuid(2))
+  uid          String     @unique
+  username     String     @unique
+  email        String     @unique
+  passwordHash String
+  status       UserStatus @default(PENDING)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
+
+  sessions Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id               String    @id @default(cuid(2))
+  userId           String
+  refreshTokenHash String    @unique
+  ip               String?
+  userAgent        String?
+  createdAt        DateTime  @default(now())
+  expiresAt        DateTime
+  revokedAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
