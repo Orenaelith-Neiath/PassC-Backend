@@ -3,6 +3,9 @@ import env, { type Env } from './env.js';
 
 export { loggerOptions } from './logger.js';
 
+import database from './database.js';
+
 export async function registerPlugins(app: FastifyInstance, config: Env) {
     await app.register(env, { config });
+    await app.register(database, { url: config.DATABASE_URL });
 }
