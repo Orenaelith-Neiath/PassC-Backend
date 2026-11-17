@@ -1,0 +1,48 @@
+// src\plugins\env.ts
+
+import { z } from 'zod';
+import fp from 'fastify-plugin';
+
+const secret = z.string().min(32);
+
+const schema = z
+    .object({
+        PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+        HOST: z.string().default('127.0.0.1'),
+        TRUST_PROXY: z.stringbool().default(false),
+        METRICS_ENABLED: z.stringbool().default(false),
+        DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+        CORS_ORIGINS: z
+            .string()
+            .transform((v) => v.split(',').map((o) => o.trim()))
+            .pipe(z.array(z.url({ protocol: /^https?$/ })).min(1)),
+        COOKIE_SECRET: secret,
+        JWT_SECRET: secret,
+        ACCESS_TOKEN_EXPIRES_IN: z.string().regex(/^\d+[smhd]$/),
+        REFRESH_TOKEN_EXPIRES_IN_DAYS: z.coerce.number().int().min(1).max(365),
+        LOG_PRETTY: z.stringbool().default(false),
+    })
+    .refine((e) => e.COOKIE_SECRET !== e.JWT_SECRET, 'COOKIE_SECRET y JWT_SECRET deben ser distintos');
+
+export type Env = z.infer<typeof schema>;
+type PublicEnv = Omit<Env, 'DATABASE_URL' | 'COOKIE_SECRET' | 'JWT_SECRET'>;
+
+declare module 'fastify' {
+    interface FastifyInstance {
+        config: Readonly<PublicEnv>;
+    }
+}
+
+export function loadEnv(): Env {
+    const result = schema.safeParse(process.env);
+    if (!result.success) throw new Error(z.prettifyError(result.error));
+    return result.data;
+}
+
+export default fp<{ config: Env }>(
+    async (app, { config }) => {
+        const { DATABASE_URL, COOKIE_SECRET, JWT_SECRET, ...pub } = config;
+        app.decorate('config', Object.freeze(pub));
+    },
+    { name: 'env' },
+);
