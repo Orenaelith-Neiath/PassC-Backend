@@ -7,7 +7,10 @@ export const createUser =
     (prisma: PrismaClient): CreateUser =>
         async (user) => {
             try {
-                const { id } = await prisma.user.create({ data: user, select: { id: true } });
+                const { id } = await prisma.user.create({
+                    data: { ...user, status: 'ACTIVE' }, // TEMPORAL: pasa a PENDING cuando exista la verificación
+                    select: { id: true },
+                });
                 return { created: true, id };
             } catch (e) {
                 if ((e as { code?: string }).code !== 'P2002') throw e; // solo nos interesan los duplicados
