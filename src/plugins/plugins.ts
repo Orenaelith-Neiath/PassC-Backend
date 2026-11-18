@@ -15,6 +15,7 @@ import errorHandler from './error-handler.js';
 
 import helmet from './helmet.js';
 import cors from './cors.js';
+import underPressure from './under-pressure.js';
 
 export async function registerPlugins(app: FastifyInstance, config: Env) {
     await app.register(env, { config });
@@ -26,4 +27,5 @@ export async function registerPlugins(app: FastifyInstance, config: Env) {
     await app.register(authenticate);
     await app.register(helmet);
     await app.register(cors, { origins: config.CORS_ORIGINS });
+    await app.register(underPressure);
 }

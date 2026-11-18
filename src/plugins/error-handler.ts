@@ -10,6 +10,7 @@ const messages: Record<number, string> = {
     413: 'Cuerpo demasiado grande',
     415: 'Tipo de contenido no soportado',
     429: 'Demasiadas solicitudes',
+    503: 'Servicio no disponible',
 };
 
 export default fp(
@@ -17,7 +18,8 @@ export default fp(
         app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: messages[404] }));
 
         app.setErrorHandler((error: FastifyError, req, reply) => {
-            const status = error.statusCode && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
+            const code = error.statusCode ?? 500;
+            const status = (code >= 400 && code < 500) || code === 503 ? code : 500;
 
             if (status === 500) {
                 req.log.error(error); // el detalle se queda en el log del servidor
