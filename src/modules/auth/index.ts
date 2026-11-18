@@ -16,6 +16,9 @@ import { refreshSession } from './service/refresh.service.js';
 import { registerRoute } from './routes/register.route.js';
 import { loginRoute } from './routes/login.route.js';
 import { refreshRoute } from './routes/refresh.route.js';
+import { revokeSession } from './repository/revoke-session.repository.js';
+import { logoutSession } from './service/logout.service.js';
+import { logoutRoute } from './routes/logout.route.js';
 
 export interface AuthDeps {
     prisma: PrismaClient;
@@ -47,4 +50,7 @@ export const authModule =
             await app.register(registerRoute(register));
             await app.register(loginRoute(login, cookieSecure));
             await app.register(refreshRoute(refresh, cookieSecure));
+
+            const logout = logoutSession({ revokeSession: revokeSession(prisma) });
+            await app.register(logoutRoute(logout));
         };

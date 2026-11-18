@@ -12,4 +12,12 @@ export default fp<{ secret: string; expiresIn: string }>(
         });
     },
     { name: 'jwt' },
+
 );
+
+declare module '@fastify/jwt' {
+    interface FastifyJWT {
+        payload: { sub: string };
+        user: { sub: string };
+    }
+}
