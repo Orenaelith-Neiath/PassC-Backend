@@ -1,6 +1,6 @@
 // src\modules\auth\index.ts
 
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import type { PasswordHasher } from './contract/password.contract.js';
 import type { SignAccessToken } from './contract/login.contract.js';
@@ -10,15 +10,17 @@ import { createSession } from './repository/create-session.repository.js';
 import { findSession } from './repository/find-session.repository.js';
 import { rotateSession } from './repository/rotate-session.repository.js';
 import { revokeUserSessions } from './repository/revoke-user-sessions.repository.js';
+import { revokeSession } from './repository/revoke-session.repository.js';
+import { findCurrentUser } from './repository/find-current-user.repository.js';
 import { registerUser } from './service/register.service.js';
 import { loginUser } from './service/login.service.js';
 import { refreshSession } from './service/refresh.service.js';
+import { logoutSession } from './service/logout.service.js';
 import { registerRoute } from './routes/register.route.js';
 import { loginRoute } from './routes/login.route.js';
 import { refreshRoute } from './routes/refresh.route.js';
-import { revokeSession } from './repository/revoke-session.repository.js';
-import { logoutSession } from './service/logout.service.js';
 import { logoutRoute } from './routes/logout.route.js';
+import { meRoute } from './routes/me.route.js';
 
 export interface AuthDeps {
     prisma: PrismaClient;
@@ -26,10 +28,11 @@ export interface AuthDeps {
     signAccessToken: SignAccessToken;
     refreshTokenDays: number;
     cookieSecure: boolean;
+    authenticate: preHandlerAsyncHookHandler;
 }
 
 export const authModule =
-    ({ prisma, hasher, signAccessToken, refreshTokenDays, cookieSecure }: AuthDeps) =>
+    ({ prisma, hasher, signAccessToken, refreshTokenDays, cookieSecure, authenticate }: AuthDeps) =>
         async (app: FastifyInstance) => {
             const register = registerUser({ createUser: createUser(prisma), hasher });
             const login = loginUser({
@@ -46,11 +49,13 @@ export const authModule =
                 signAccessToken,
                 refreshTokenDays,
             });
+            const logout = logoutSession({ revokeSession: revokeSession(prisma) });
+
+            if (typeof authenticate !== 'function') throw new Error('Falta registrar el plugin authenticate');
 
             await app.register(registerRoute(register));
             await app.register(loginRoute(login, cookieSecure));
             await app.register(refreshRoute(refresh, cookieSecure));
-
-            const logout = logoutSession({ revokeSession: revokeSession(prisma) });
             await app.register(logoutRoute(logout));
+            await app.register(meRoute(findCurrentUser(prisma), authenticate));
         };

@@ -16,6 +16,7 @@ export async function buildApp(config: Env) {
             signAccessToken: (userId) => app.jwt.sign({ sub: userId }),
             refreshTokenDays: config.REFRESH_TOKEN_EXPIRES_IN_DAYS,
             cookieSecure: config.COOKIE_SECURE,
+            authenticate: app.authenticate,
         }),
         { prefix: '/auth' },
     );
