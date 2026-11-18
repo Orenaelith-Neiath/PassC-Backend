@@ -22,17 +22,19 @@ export const loginUser = ({ findCredentials, hasher, createSession, signAccessTo
         if (!user || !passwordOk || user.status !== 'ACTIVE') return null;
 
         const refreshToken = randomBytes(32).toString('base64url');
+        const expiresAt = new Date(Date.now() + refreshTokenDays * 86_400_000);
         await createSession({
             userId: user.id,
             refreshTokenHash: createHash('sha256').update(refreshToken).digest('hex'),
             ip,
             userAgent,
-            expiresAt: new Date(Date.now() + refreshTokenDays * 86_400_000),
+            expiresAt,
         });
 
         return {
             accessToken: signAccessToken(user.id),
             refreshToken,
+            refreshExpiresAt: expiresAt,
             user: { uid: user.uid, username: user.username },
         };
     };

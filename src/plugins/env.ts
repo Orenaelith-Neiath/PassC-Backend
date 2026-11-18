@@ -21,6 +21,7 @@ const schema = z
         ACCESS_TOKEN_EXPIRES_IN: z.string().regex(/^\d+[smhd]$/),
         REFRESH_TOKEN_EXPIRES_IN_DAYS: z.coerce.number().int().min(1).max(365),
         LOG_PRETTY: z.stringbool().default(false),
+        COOKIE_SECURE: z.stringbool().default(true),
     })
     .refine((e) => e.COOKIE_SECRET !== e.JWT_SECRET, 'COOKIE_SECRET y JWT_SECRET deben ser distintos');
 

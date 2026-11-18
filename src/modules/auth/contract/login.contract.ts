@@ -36,6 +36,7 @@ export interface LoginSuccess {
     accessToken: string;
     refreshToken: string;
     user: { uid: string; username: string };
+    refreshExpiresAt: Date;
 }
 
 /** null = credenciales inválidas o cuenta sin acceso (no se distingue a propósito). */
