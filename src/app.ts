@@ -8,14 +8,17 @@ import type { Env } from './plugins/env.js';
 export async function buildApp(config: Env) {
     const app = Fastify({ logger: loggerOptions(config.LOG_PRETTY), trustProxy: config.TRUST_PROXY });
     await registerPlugins(app, config);
+
     await app.register(
         authModule({
             prisma: app.prisma,
             hasher: passwordHasher,
             signAccessToken: (userId) => app.jwt.sign({ sub: userId }),
             refreshTokenDays: config.REFRESH_TOKEN_EXPIRES_IN_DAYS,
+            cookieSecure: config.COOKIE_SECURE,
         }),
         { prefix: '/auth' },
     );
+
     return app;
 }
