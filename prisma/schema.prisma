@@ -16,9 +16,9 @@ enum UserStatus {
 
 model User {
   id           String     @id @default(cuid(2))
-  uid          String     @unique
-  username     String     @unique
-  email        String     @unique
+  uid          String     @unique @db.VarChar(16)
+  username     String     @unique @db.VarChar(32)
+  email        String     @unique @db.VarChar(254)
   passwordHash String
   status       UserStatus @default(PENDING)
   createdAt    DateTime   @default(now())
