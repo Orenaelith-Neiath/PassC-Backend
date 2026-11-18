@@ -8,7 +8,7 @@ export default fp<{ origins: string[] }>(
         await app.register(cors, {
             origin: origins,
             credentials: true,
-            methods: ['GET', 'POST'],
+            methods: ['GET', 'POST', 'PATCH'],
             allowedHeaders: ['content-type', 'authorization'],
             maxAge: 600,
         });

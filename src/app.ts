@@ -3,6 +3,7 @@
 import Fastify from 'fastify';
 import { registerPlugins, loggerOptions, passwordHasher } from './plugins/plugins.js';
 import { authModule } from './modules/auth/index.js';
+import { usersModule } from './modules/users/index.js'
 import type { Env } from './plugins/env.js';
 
 export async function buildApp(config: Env) {
@@ -21,6 +22,8 @@ export async function buildApp(config: Env) {
         }),
         { prefix: '/auth' },
     );
+
+    await app.register(usersModule({ prisma: app.prisma, authenticate: app.authenticate }), { prefix: '/users' });
 
     return app;
 }
