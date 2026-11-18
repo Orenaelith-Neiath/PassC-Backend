@@ -13,6 +13,9 @@ export { passwordHasher } from './argon.js';
 
 import errorHandler from './error-handler.js';
 
+import helmet from './helmet.js';
+import cors from './cors.js';
+
 export async function registerPlugins(app: FastifyInstance, config: Env) {
     await app.register(env, { config });
     await app.register(errorHandler);
@@ -21,4 +24,6 @@ export async function registerPlugins(app: FastifyInstance, config: Env) {
     await app.register(cookie, { secret: config.COOKIE_SECRET });
     await app.register(jwt, { secret: config.JWT_SECRET, expiresIn: config.ACCESS_TOKEN_EXPIRES_IN });
     await app.register(authenticate);
+    await app.register(helmet);
+    await app.register(cors, { origins: config.CORS_ORIGINS });
 }
