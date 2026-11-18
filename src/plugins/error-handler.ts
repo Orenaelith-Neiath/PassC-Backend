@@ -1,0 +1,30 @@
+// src\plugins\error-handler.ts
+
+import fp from 'fastify-plugin';
+import type { FastifyError } from 'fastify';
+
+const messages: Record<number, string> = {
+    400: 'Solicitud inválida',
+    401: 'No autorizado',
+    404: 'No encontrado',
+    413: 'Cuerpo demasiado grande',
+    415: 'Tipo de contenido no soportado',
+    429: 'Demasiadas solicitudes',
+};
+
+export default fp(
+    async (app) => {
+        app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: messages[404] }));
+
+        app.setErrorHandler((error: FastifyError, req, reply) => {
+            const status = error.statusCode && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
+
+            if (status === 500) {
+                req.log.error(error); // el detalle se queda en el log del servidor
+                return reply.code(500).send({ error: 'Error interno' });
+            }
+            return reply.code(status).send({ error: messages[status] ?? messages[400] });
+        });
+    },
+    { name: 'error-handler' },
+);

@@ -11,8 +11,11 @@ import authenticate from './authenticate.js';
 export { loggerOptions } from './logger.js';
 export { passwordHasher } from './argon.js';
 
+import errorHandler from './error-handler.js';
+
 export async function registerPlugins(app: FastifyInstance, config: Env) {
     await app.register(env, { config });
+    await app.register(errorHandler);
     await app.register(database, { url: config.DATABASE_URL });
     await app.register(rateLimit);
     await app.register(cookie, { secret: config.COOKIE_SECRET });

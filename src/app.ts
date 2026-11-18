@@ -7,6 +7,7 @@ import type { Env } from './plugins/env.js';
 
 export async function buildApp(config: Env) {
     const app = Fastify({ logger: loggerOptions(config.LOG_PRETTY), trustProxy: config.TRUST_PROXY });
+    app.removeContentTypeParser('text/plain');
     await registerPlugins(app, config);
 
     await app.register(
