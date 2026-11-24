@@ -1,9 +1,10 @@
 // src\app.ts
 
 import Fastify from 'fastify';
-import { registerPlugins, loggerOptions, passwordHasher } from './plugins/plugins.js';
+import { registerPlugins, loggerOptions, passwordHasher, createAuthorize } from './plugins/plugins.js';
 import { authModule } from './modules/auth/index.js';
-import { usersModule } from './modules/users/index.js'
+import { usersModule } from './modules/users/index.js';
+import { rolesModule, hasPermission } from './modules/roles/index.js';
 import type { Env } from './plugins/env.js';
 
 export async function buildApp(config: Env) {
@@ -24,6 +25,12 @@ export async function buildApp(config: Env) {
     );
 
     await app.register(usersModule({ prisma: app.prisma, authenticate: app.authenticate }), { prefix: '/users' });
+
+    const authorize = createAuthorize(hasPermission(app.prisma), 'passc');
+    await app.register(
+        rolesModule({ prisma: app.prisma, authenticate: app.authenticate, authorize }),
+        { prefix: '/roles' },
+    );
 
     return app;
 }
