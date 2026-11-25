@@ -24,8 +24,8 @@ export interface NewSession {
     expiresAt: Date;
 }
 
-export type CreateSession = (session: NewSession) => Promise<void>;
-export type SignAccessToken = (userId: string) => string;
+export type CreateSession = (session: NewSession) => Promise<string>; // devuelve el id de la sesión
+export type SignAccessToken = (userId: string, sessionId: string) => string;
 
 export interface ClientInfo {
     ip?: string;

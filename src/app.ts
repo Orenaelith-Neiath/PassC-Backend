@@ -16,7 +16,7 @@ export async function buildApp(config: Env) {
         authModule({
             prisma: app.prisma,
             hasher: passwordHasher,
-            signAccessToken: (userId) => app.jwt.sign({ sub: userId }),
+            signAccessToken: (userId, sessionId) => app.jwt.sign({ sub: userId, sid: sessionId }),
             refreshTokenDays: config.REFRESH_TOKEN_EXPIRES_IN_DAYS,
             cookieSecure: config.COOKIE_SECURE,
             authenticate: app.authenticate,

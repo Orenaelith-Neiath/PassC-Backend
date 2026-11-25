@@ -23,7 +23,7 @@ export const loginUser = ({ findCredentials, hasher, createSession, signAccessTo
 
         const refreshToken = randomBytes(32).toString('base64url');
         const expiresAt = new Date(Date.now() + refreshTokenDays * 86_400_000);
-        await createSession({
+        const sessionId = await createSession({
             userId: user.id,
             refreshTokenHash: createHash('sha256').update(refreshToken).digest('hex'),
             ip,
@@ -32,7 +32,7 @@ export const loginUser = ({ findCredentials, hasher, createSession, signAccessTo
         });
 
         return {
-            accessToken: signAccessToken(user.id),
+            accessToken: signAccessToken(user.id, sessionId),
             refreshToken,
             refreshExpiresAt: expiresAt,
             user: { uid: user.uid, username: user.username },

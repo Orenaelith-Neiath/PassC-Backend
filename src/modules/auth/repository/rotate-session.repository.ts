@@ -11,7 +11,7 @@ export const rotateSession =
                     where: { id: oldSessionId, revokedAt: null },
                     data: { revokedAt: new Date() },
                 });
-                if (count === 0) return false; // otro refresh ganó la carrera
-                await tx.session.create({ data: next });
-                return true;
+                if (count === 0) return null; // otro refresh ganó la carrera
+                const { id } = await tx.session.create({ data: next, select: { id: true } });
+                return id;
             });

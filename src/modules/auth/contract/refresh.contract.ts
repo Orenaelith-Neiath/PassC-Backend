@@ -17,8 +17,8 @@ export interface StoredSession {
 
 export type FindSession = (refreshTokenHash: string) => Promise<StoredSession | null>;
 
-/** Revoca la sesión vieja y crea la nueva en una sola transacción. false si la vieja ya estaba revocada. */
-export type RotateSession = (oldSessionId: string, next: NewSession) => Promise<boolean>;
+/** Revoca la sesión vieja y crea la nueva en una sola transacción. Devuelve el id nuevo, o null si la vieja ya estaba revocada. */
+export type RotateSession = (oldSessionId: string, next: NewSession) => Promise<string | null>;
 
 export type RevokeUserSessions = (userId: string) => Promise<void>;
 

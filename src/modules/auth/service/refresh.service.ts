@@ -30,17 +30,17 @@ export const refreshSession =
 
             const refreshToken = randomBytes(32).toString('base64url');
             const refreshExpiresAt = new Date(Date.now() + refreshTokenDays * 86_400_000);
-            const rotated = await rotateSession(session.id, {
+            const newSessionId = await rotateSession(session.id, {
                 userId: session.userId,
                 refreshTokenHash: sha256(refreshToken),
                 ip,
                 userAgent,
                 expiresAt: refreshExpiresAt,
             });
-            if (!rotated) return null;
+            if (!newSessionId) return null;
 
             return {
-                accessToken: signAccessToken(session.userId),
+                accessToken: signAccessToken(session.userId, newSessionId),
                 refreshToken,
                 refreshExpiresAt,
                 user: { uid: user.uid, username: user.username },

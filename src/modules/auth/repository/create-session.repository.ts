@@ -6,5 +6,6 @@ import type { CreateSession } from '../contract/login.contract.js';
 export const createSession =
     (prisma: PrismaClient): CreateSession =>
         async (session) => {
-            await prisma.session.create({ data: session });
+            const { id } = await prisma.session.create({ data: session, select: { id: true } });
+            return id;
         };
