@@ -6,6 +6,7 @@ import { authModule } from './modules/auth/index.js';
 import { usersModule } from './modules/users/index.js';
 import { rolesModule, hasPermission } from './modules/roles/index.js';
 import type { Env } from './plugins/env.js';
+import { sessionsModule } from './modules/sessions/index.js';
 
 export async function buildApp(config: Env) {
     const app = Fastify({ logger: loggerOptions(config.LOG_PRETTY), trustProxy: config.TRUST_PROXY });
@@ -31,6 +32,8 @@ export async function buildApp(config: Env) {
         rolesModule({ prisma: app.prisma, authenticate: app.authenticate, authorize }),
         { prefix: '/roles' },
     );
+
+    await app.register(sessionsModule({ prisma: app.prisma, authenticate: app.authenticate }), { prefix: '/sessions' });
 
     return app;
 }
