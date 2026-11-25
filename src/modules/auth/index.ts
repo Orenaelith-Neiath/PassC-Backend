@@ -12,15 +12,19 @@ import { rotateSession } from './repository/rotate-session.repository.js';
 import { revokeUserSessions } from './repository/revoke-user-sessions.repository.js';
 import { revokeSession } from './repository/revoke-session.repository.js';
 import { findCurrentUser } from './repository/find-current-user.repository.js';
+import { findPasswordHash } from './repository/find-password-hash.repository.js';
+import { updatePassword } from './repository/update-password.repository.js';
 import { registerUser } from './service/register.service.js';
 import { loginUser } from './service/login.service.js';
 import { refreshSession } from './service/refresh.service.js';
 import { logoutSession } from './service/logout.service.js';
+import { changePassword } from './service/change-password.service.js';
 import { registerRoute } from './routes/register.route.js';
 import { loginRoute } from './routes/login.route.js';
 import { refreshRoute } from './routes/refresh.route.js';
 import { logoutRoute } from './routes/logout.route.js';
 import { meRoute } from './routes/me.route.js';
+import { passwordRoute } from './routes/password.route.js';
 
 export interface AuthDeps {
     prisma: PrismaClient;
@@ -50,12 +54,16 @@ export const authModule =
                 refreshTokenDays,
             });
             const logout = logoutSession({ revokeSession: revokeSession(prisma) });
-
-            if (typeof authenticate !== 'function') throw new Error('Falta registrar el plugin authenticate');
+            const change = changePassword({
+                findPasswordHash: findPasswordHash(prisma),
+                updatePassword: updatePassword(prisma),
+                hasher,
+            });
 
             await app.register(registerRoute(register));
             await app.register(loginRoute(login, cookieSecure));
             await app.register(refreshRoute(refresh, cookieSecure));
             await app.register(logoutRoute(logout));
             await app.register(meRoute(findCurrentUser(prisma), authenticate));
+            await app.register(passwordRoute(change, authenticate));
         };

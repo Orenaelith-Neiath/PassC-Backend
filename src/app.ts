@@ -4,14 +4,18 @@ import Fastify from 'fastify';
 import { registerPlugins, loggerOptions, passwordHasher, createAuthorize } from './plugins/plugins.js';
 import { authModule } from './modules/auth/index.js';
 import { usersModule } from './modules/users/index.js';
-import { rolesModule, hasPermission } from './modules/roles/index.js';
-import type { Env } from './plugins/env.js';
+import { rolesModule, hasPermission, userRank } from './modules/roles/index.js';
 import { sessionsModule } from './modules/sessions/index.js';
+import type { Env } from './plugins/env.js';
+
+const SCOPE = 'passc';
 
 export async function buildApp(config: Env) {
     const app = Fastify({ logger: loggerOptions(config.LOG_PRETTY), trustProxy: config.TRUST_PROXY });
     app.removeContentTypeParser('text/plain');
     await registerPlugins(app, config);
+
+    const authorize = createAuthorize(hasPermission(app.prisma), SCOPE);
 
     await app.register(
         authModule({
@@ -25,9 +29,16 @@ export async function buildApp(config: Env) {
         { prefix: '/auth' },
     );
 
-    await app.register(usersModule({ prisma: app.prisma, authenticate: app.authenticate }), { prefix: '/users' });
+    await app.register(
+        usersModule({
+            prisma: app.prisma,
+            authenticate: app.authenticate,
+            authorize,
+            getRank: userRank(app.prisma, SCOPE),
+        }),
+        { prefix: '/users' },
+    );
 
-    const authorize = createAuthorize(hasPermission(app.prisma), 'passc');
     await app.register(
         rolesModule({ prisma: app.prisma, authenticate: app.authenticate, authorize }),
         { prefix: '/roles' },

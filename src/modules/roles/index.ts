@@ -19,6 +19,7 @@ import { membershipRoute } from './routes/membership.route.js';
 import { roleRoute } from './routes/role.route.js';
 
 export { hasPermission } from './repository/has-permission.repository.js';
+export { userRank } from './repository/rank.repository.js';
 
 const SCOPE = 'passc';
 
