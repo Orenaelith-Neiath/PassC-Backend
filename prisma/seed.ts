@@ -12,7 +12,7 @@ const env = z
     .object({
         DATABASE_URL: z.url(),
         OWNER_EMAIL: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-        OWNER_PASSWORD: z.string().min(12).max(128),
+        OWNER_PASSWORD: z.string().min(12).max(128).optional(),
     })
     .parse(process.env);
 
@@ -48,9 +48,10 @@ try {
         skipDuplicates: true,
     });
 
-    const user =
-        (await prisma.user.findUnique({ where: { email: env.OWNER_EMAIL } })) ??
-        (await prisma.user.create({
+    let user = await prisma.user.findUnique({ where: { email: env.OWNER_EMAIL } });
+    if (!user) {
+        if (!env.OWNER_PASSWORD) throw new Error('OWNER_PASSWORD es obligatoria para crear la cuenta del dueño');
+        user = await prisma.user.create({
             data: {
                 uid: init({ length: 8 })().toUpperCase(),
                 username: createId(),
@@ -58,7 +59,8 @@ try {
                 passwordHash: await passwordHasher.hash(env.OWNER_PASSWORD),
                 status: 'ACTIVE',
             },
-        }));
+        });
+    }
 
     await prisma.userRole.upsert({
         where: { userId_roleId: { userId: user.id, roleId: owner.id } },
