@@ -58,5 +58,6 @@ Base: `https://passc.neiath.com`. Solo JSON.
 ## Infraestructura
 
 | Método y ruta | Acceso | Respuesta |
+
 |---|---|---|
 | GET `/health` | pública | `{ "status": "ok" }`, o 503 si el servidor está saturado |
