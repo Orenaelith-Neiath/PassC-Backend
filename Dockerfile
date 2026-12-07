@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim AS base
+FROM node:26-bookworm-slim AS base
 WORKDIR /app
 
 # Dependencias completas (las herramientas de compilación solo hacen falta si argon2 se compila)
