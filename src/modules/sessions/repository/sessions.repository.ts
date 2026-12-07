@@ -1,7 +1,7 @@
 // src\modules\sessions\repository\sessions.repository.ts
 
 import type { PrismaClient } from '../../../generated/prisma/client.js';
-import type { ListSessions, RevokeOtherSessions, RevokeSession } from '../contract/sessions.contract.js';
+import type { ListSessions, RevokeOtherSessions, RevokeSession, IsSessionActive } from '../contract/sessions.contract.js';
 
 export const listSessions =
     (prisma: PrismaClient): ListSessions =>
@@ -32,4 +32,20 @@ export const revokeOtherSessions =
                 data: { revokedAt: new Date() },
             });
             return count;
+        };
+
+export const isSessionActive =
+    (prisma: PrismaClient): IsSessionActive =>
+        async (userId, sessionId) => {
+            const session = await prisma.session.findFirst({
+                where: {
+                    id: sessionId,
+                    userId,
+                    revokedAt: null,
+                    expiresAt: { gt: new Date() },
+                    user: { status: 'ACTIVE', deletedAt: null },
+                },
+                select: { id: true },
+            });
+            return session !== null;
         };

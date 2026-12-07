@@ -22,3 +22,5 @@ export const sessionsModule =
                 }),
             );
         };
+
+export { isSessionActive } from './repository/sessions.repository.js';

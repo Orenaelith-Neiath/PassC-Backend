@@ -16,3 +16,6 @@ export type RevokeSession = (userId: string, sessionId: string) => Promise<boole
 
 /** Devuelve cuántas sesiones cerró. */
 export type RevokeOtherSessions = (userId: string, currentSessionId: string) => Promise<number>;
+
+/** true = la sesión existe, no está revocada ni vencida y su usuario sigue activo. */
+export type IsSessionActive = (userId: string, sessionId: string) => Promise<boolean>;

@@ -6,7 +6,6 @@ import database from './database.js';
 import rateLimit from './rate-limit.js';
 import cookie from './cookie.js';
 import jwt from './jwt.js';
-import authenticate from './authenticate.js';
 
 export { loggerOptions } from './logger.js';
 export { passwordHasher } from './argon.js';
@@ -19,6 +18,7 @@ import underPressure from './under-pressure.js';
 
 export { createAuthorize } from './authorize.js';
 export { publicJwks } from './jwt-keys.js';
+export { createAuthenticate } from './authenticate.js';
 
 export async function registerPlugins(app: FastifyInstance, config: Env) {
     await app.register(env, { config });
@@ -32,7 +32,6 @@ export async function registerPlugins(app: FastifyInstance, config: Env) {
         issuer: config.JWT_ISSUER,
         audience: config.JWT_AUDIENCE,
     });
-    await app.register(authenticate);
     await app.register(helmet);
     await app.register(cors, { origins: config.CORS_ORIGINS });
     await app.register(underPressure);
