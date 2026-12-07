@@ -19,11 +19,22 @@ source "$ENV_FILE"
 mkdir -p "$STATE_DIR"
 cd "$APP_DIR"
 
-latest=$(curl -fsS --max-time 20 \
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+http=$(curl -sS --max-time 20 -o "$tmp" -w '%{http_code}' \
     -H "Authorization: Bearer ${GITHUB_TOKEN}" \
     -H "Accept: application/vnd.github+json" \
-    "https://api.github.com/repos/${REPO}/releases/latest" \
-    | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+    "https://api.github.com/repos/${REPO}/releases/latest") || { log "no se pudo contactar a GitHub"; exit 1; }
+
+case "$http" in
+    200) ;;
+    404) log "todavía no hay releases publicadas"; exit 0 ;;
+    401 | 403) log "GitHub rechazó el token (HTTP $http): revisa que no haya caducado"; exit 1 ;;
+    *) log "GitHub respondió HTTP $http"; exit 1 ;;
+esac
+
+latest=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])' <"$tmp")
 
 [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { log "tag no válido: $latest"; exit 1; }
 
