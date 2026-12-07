@@ -45,7 +45,7 @@
     "@fastify/swagger-ui": "6.1.4",
     "@fastify/under-pressure": "9.2.1",
     "@paralleldrive/cuid2": "3.3.0",
-    "@prisma/adapter-pg": "7.10.0",
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.0",
     "argon2": "0.45.2",
     "dotenv": "18.0.10",
