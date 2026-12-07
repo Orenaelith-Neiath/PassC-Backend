@@ -5,13 +5,13 @@
   "keywords": [
     "autenticacion"
   ],
-  "homepage": "https://github.com/Orenaelith-Neiath/PassC#readme",
+  "homepage": "https://github.com/Orenaelith-Neiath/PassC-Backend#readme",
   "bugs": {
-    "url": "https://github.com/Orenaelith-Neiath/PassC/issues"
+    "url": "https://github.com/Orenaelith-Neiath/PassC-Backend/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Orenaelith-Neiath/PassC.git"
+    "url": "git+https://github.com/Orenaelith-Neiath/PassC-Backend.git"
   },
   "license": "UNLICENSED",
   "author": "Ouren",
