@@ -1,12 +1,14 @@
 // src\app.ts
 
 import Fastify from 'fastify';
-import { registerPlugins, loggerOptions, passwordHasher, createAuthorize } from './plugins/plugins.js';
+
 import { authModule } from './modules/auth/index.js';
 import { usersModule } from './modules/users/index.js';
 import { rolesModule, hasPermission, userRank } from './modules/roles/index.js';
 import { sessionsModule } from './modules/sessions/index.js';
 import type { Env } from './plugins/env.js';
+import { registerPlugins, loggerOptions, passwordHasher, createAuthorize, publicJwks } from './plugins/plugins.js';
+import { jwksModule } from './modules/jwks/index.js';
 
 const SCOPE = 'passc';
 
@@ -45,6 +47,7 @@ export async function buildApp(config: Env) {
     );
 
     await app.register(sessionsModule({ prisma: app.prisma, authenticate: app.authenticate }), { prefix: '/sessions' });
+    await app.register(jwksModule({ jwks: publicJwks(config.JWT_PRIVATE_KEY) }), { prefix: '/.well-known' });
 
     return app;
 }
