@@ -2,8 +2,17 @@
 
 import { z } from 'zod';
 import fp from 'fastify-plugin';
+import { createPrivateKey } from 'node:crypto';
 
 const secret = z.string().min(32);
+
+const ed25519Key = z.string().refine((v) => {
+    try {
+        return createPrivateKey(Buffer.from(v, 'base64')).asymmetricKeyType === 'ed25519';
+    } catch {
+        return false;
+    }
+}, 'JWT_PRIVATE_KEY debe ser una clave privada Ed25519 (PEM en base64)');
 
 const schema = z
     .object({
@@ -17,16 +26,17 @@ const schema = z
             .transform((v) => v.split(',').map((o) => o.trim()))
             .pipe(z.array(z.url({ protocol: /^https?$/ })).min(1)),
         COOKIE_SECRET: secret,
-        JWT_SECRET: secret,
+        JWT_PRIVATE_KEY: ed25519Key,
+        JWT_ISSUER: z.string().min(1),
+        JWT_AUDIENCE: z.string().min(1),
         ACCESS_TOKEN_EXPIRES_IN: z.string().regex(/^\d+[smhd]$/),
         REFRESH_TOKEN_EXPIRES_IN_DAYS: z.coerce.number().int().min(1).max(365),
         LOG_PRETTY: z.stringbool().default(false),
         COOKIE_SECURE: z.stringbool().default(true),
     })
-    .refine((e) => e.COOKIE_SECRET !== e.JWT_SECRET, 'COOKIE_SECRET y JWT_SECRET deben ser distintos');
 
 export type Env = z.infer<typeof schema>;
-type PublicEnv = Omit<Env, 'DATABASE_URL' | 'COOKIE_SECRET' | 'JWT_SECRET'>;
+type PublicEnv = Omit<Env, 'DATABASE_URL' | 'COOKIE_SECRET' | 'JWT_PRIVATE_KEY'>;
 
 declare module 'fastify' {
     interface FastifyInstance {
@@ -42,7 +52,7 @@ export function loadEnv(): Env {
 
 export default fp<{ config: Env }>(
     async (app, { config }) => {
-        const { DATABASE_URL, COOKIE_SECRET, JWT_SECRET, ...pub } = config;
+        const { DATABASE_URL, COOKIE_SECRET, JWT_PRIVATE_KEY, ...pub } = config;
         app.decorate('config', Object.freeze(pub));
     },
     { name: 'env' },

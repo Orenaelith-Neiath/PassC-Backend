@@ -24,7 +24,12 @@ export async function registerPlugins(app: FastifyInstance, config: Env) {
     await app.register(database, { url: config.DATABASE_URL });
     await app.register(rateLimit);
     await app.register(cookie, { secret: config.COOKIE_SECRET });
-    await app.register(jwt, { secret: config.JWT_SECRET, expiresIn: config.ACCESS_TOKEN_EXPIRES_IN });
+    await app.register(jwt, {
+        privateKey: config.JWT_PRIVATE_KEY,
+        expiresIn: config.ACCESS_TOKEN_EXPIRES_IN,
+        issuer: config.JWT_ISSUER,
+        audience: config.JWT_AUDIENCE,
+    });
     await app.register(authenticate);
     await app.register(helmet);
     await app.register(cors, { origins: config.CORS_ORIGINS });
