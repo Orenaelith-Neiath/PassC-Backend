@@ -1,0 +1,9 @@
+[Unit]
+Description=Actualiza PassC a la última release de GitHub
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ciani
+ExecStart=/usr/local/bin/passc-update

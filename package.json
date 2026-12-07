@@ -23,7 +23,9 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "seed": "prisma db seed",
-    "generate": "prisma generate"
+    "generate": "prisma generate",
+    "typecheck": "tsc --noEmit",
+    "test:ci": "vitest run"
   },
   "engines": {
     "node": ">=24"
