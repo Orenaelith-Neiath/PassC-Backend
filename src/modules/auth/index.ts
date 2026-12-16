@@ -1,19 +1,9 @@
 // src\modules\auth\index.ts
 
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
-import type { PrismaClient } from '../../generated/prisma/client.js';
 import type { PasswordHasher } from './contract/password.contract.js';
 import type { SignAccessToken } from './contract/login.contract.js';
-import { createUser } from './repository/create-user.repository.js';
-import { findCredentials } from './repository/find-credentials.repository.js';
-import { createSession } from './repository/create-session.repository.js';
-import { findSession } from './repository/find-session.repository.js';
-import { rotateSession } from './repository/rotate-session.repository.js';
-import { revokeUserSessions } from './repository/revoke-user-sessions.repository.js';
-import { revokeSession } from './repository/revoke-session.repository.js';
-import { findCurrentUser } from './repository/find-current-user.repository.js';
-import { findPasswordHash } from './repository/find-password-hash.repository.js';
-import { updatePassword } from './repository/update-password.repository.js';
+import type { AuthRepositories } from './contract/repositories.contract.js';
 import { registerUser } from './service/register.service.js';
 import { loginUser } from './service/login.service.js';
 import { refreshSession } from './service/refresh.service.js';
@@ -26,8 +16,11 @@ import { logoutRoute } from './routes/logout.route.js';
 import { meRoute } from './routes/me.route.js';
 import { passwordRoute } from './routes/password.route.js';
 
+export { createAuthRepositories } from './repository/auth.repositories.js';
+export type { AuthRepositories } from './contract/repositories.contract.js';
+
 export interface AuthDeps {
-    prisma: PrismaClient;
+    repositories: AuthRepositories;
     hasher: PasswordHasher;
     signAccessToken: SignAccessToken;
     refreshTokenDays: number;
@@ -36,27 +29,27 @@ export interface AuthDeps {
 }
 
 export const authModule =
-    ({ prisma, hasher, signAccessToken, refreshTokenDays, cookieSecure, authenticate }: AuthDeps) =>
+    ({ repositories: repo, hasher, signAccessToken, refreshTokenDays, cookieSecure, authenticate }: AuthDeps) =>
         async (app: FastifyInstance) => {
-            const register = registerUser({ createUser: createUser(prisma), hasher });
+            const register = registerUser({ createUser: repo.createUser, hasher });
             const login = loginUser({
-                findCredentials: findCredentials(prisma),
+                findCredentials: repo.findCredentials,
                 hasher,
-                createSession: createSession(prisma),
+                createSession: repo.createSession,
                 signAccessToken,
                 refreshTokenDays,
             });
             const refresh = refreshSession({
-                findSession: findSession(prisma),
-                rotateSession: rotateSession(prisma),
-                revokeUserSessions: revokeUserSessions(prisma),
+                findSession: repo.findSession,
+                rotateSession: repo.rotateSession,
+                revokeUserSessions: repo.revokeUserSessions,
                 signAccessToken,
                 refreshTokenDays,
             });
-            const logout = logoutSession({ revokeSession: revokeSession(prisma) });
+            const logout = logoutSession({ revokeSession: repo.revokeSession });
             const change = changePassword({
-                findPasswordHash: findPasswordHash(prisma),
-                updatePassword: updatePassword(prisma),
+                findPasswordHash: repo.findPasswordHash,
+                updatePassword: repo.updatePassword,
                 hasher,
             });
 
@@ -64,6 +57,6 @@ export const authModule =
             await app.register(loginRoute(login, cookieSecure));
             await app.register(refreshRoute(refresh, cookieSecure));
             await app.register(logoutRoute(logout));
-            await app.register(meRoute(findCurrentUser(prisma), authenticate));
+            await app.register(meRoute(repo.findCurrentUser, authenticate));
             await app.register(passwordRoute(change, authenticate));
         };

@@ -2,7 +2,7 @@
 
 import Fastify from 'fastify';
 
-import { authModule } from './modules/auth/index.js';
+import { authModule, createAuthRepositories } from './modules/auth/index.js';
 import { usersModule } from './modules/users/index.js';
 import { rolesModule, hasPermission, userRank } from './modules/roles/index.js';
 import { sessionsModule, isSessionActive } from './modules/sessions/index.js';
@@ -24,7 +24,7 @@ export async function buildApp(config: Env) {
 
     await app.register(
         authModule({
-            prisma: app.prisma,
+            repositories: createAuthRepositories(app.prisma),
             hasher: passwordHasher,
             signAccessToken: (userId, sessionId) => app.jwt.sign({ sub: userId, sid: sessionId }),
             refreshTokenDays: config.REFRESH_TOKEN_EXPIRES_IN_DAYS,

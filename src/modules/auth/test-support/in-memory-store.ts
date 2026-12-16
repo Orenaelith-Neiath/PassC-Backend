@@ -3,7 +3,11 @@
 import { createHash } from 'node:crypto';
 import type { CreateSession, FindCredentials, NewSession } from '../contract/login.contract.js';
 import type { RevokeSession } from '../contract/logout.contract.js';
+import type { GetCurrentUser } from '../contract/me.contract.js';
+import type { FindPasswordHash, UpdatePassword } from '../contract/password-change.contract.js';
 import type { FindSession, RevokeUserSessions, RotateSession, StoredSession } from '../contract/refresh.contract.js';
+import type { CreateUser } from '../contract/register.contract.js';
+import type { AuthRepositories } from '../contract/repositories.contract.js';
 import { fakeHash } from './fake-hasher.js';
 
 export interface FakeUser {
@@ -66,7 +70,17 @@ export const createInMemoryStore = () => {
         return id;
     };
 
-    // --- Contratos: mismas firmas que los repositories reales ---
+    // --- Contratos: mismas firmas y mismas condiciones que los repositories reales ---
+
+    const createUser: CreateUser = async (data) => {
+        const all = [...users.values()];
+        if (all.some((u) => u.email === data.email)) return { created: false, reason: 'email' };
+        if (all.some((u) => u.uid === data.uid || u.username === data.username)) {
+            return { created: false, reason: 'identifier' };
+        }
+        const user = addUser({ ...data, status: 'ACTIVE' }); // igual que el repository real (temporal)
+        return { created: true, id: user.id };
+    };
 
     const findCredentials: FindCredentials = async (email) => {
         const user = [...users.values()].find((u) => u.email === email && !u.deletedAt);
@@ -113,15 +127,69 @@ export const createInMemoryStore = () => {
         }
     };
 
+    const findCurrentUser: GetCurrentUser = async (userId) => {
+        const user = users.get(userId);
+        return user && user.status === 'ACTIVE' && !user.deletedAt
+            ? { uid: user.uid, username: user.username, email: user.email }
+            : null;
+    };
+
+    const findPasswordHash: FindPasswordHash = async (userId) => {
+        const user = users.get(userId);
+        return user && user.status === 'ACTIVE' && !user.deletedAt ? user.passwordHash : null;
+    };
+
+    const updatePassword: UpdatePassword = async (userId, passwordHash, keepSessionId) => {
+        const user = users.get(userId);
+        if (user) user.passwordHash = passwordHash;
+        for (const s of sessions.values()) {
+            if (s.userId === userId && !s.revokedAt && s.id !== keepSessionId) s.revokedAt = new Date();
+        }
+    };
+
+    /** Copia de la consulta de sessions.repository (módulo sessions), para armar el authenticate real en las pruebas. */
+    const isSessionActive = async (userId: string, sessionId: string): Promise<boolean> => {
+        const session = sessions.get(sessionId);
+        const user = users.get(userId);
+        return (
+            !!session &&
+            !!user &&
+            session.userId === userId &&
+            !session.revokedAt &&
+            session.expiresAt.getTime() > Date.now() &&
+            user.status === 'ACTIVE' &&
+            !user.deletedAt
+        );
+    };
+
+    const repositories: AuthRepositories = {
+        createUser,
+        findCredentials,
+        createSession,
+        findSession,
+        rotateSession,
+        revokeUserSessions,
+        revokeSession,
+        findCurrentUser,
+        findPasswordHash,
+        updatePassword,
+    };
+
     return {
         addUser,
         seedSession,
+        repositories,
+        isSessionActive,
+        createUser,
         findCredentials,
         createSession,
         findSession,
         rotateSession,
         revokeSession,
         revokeUserSessions,
+        findCurrentUser,
+        findPasswordHash,
+        updatePassword,
         // Para las aserciones
         get: (id: string) => sessions.get(id),
         all: () => [...sessions.values()],
