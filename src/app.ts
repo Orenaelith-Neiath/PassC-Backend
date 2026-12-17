@@ -28,6 +28,7 @@ export async function buildApp(config: Env) {
             hasher: passwordHasher,
             signAccessToken: (userId, sessionId) => app.jwt.sign({ sub: userId, sid: sessionId }),
             refreshTokenDays: config.REFRESH_TOKEN_EXPIRES_IN_DAYS,
+            reuseGraceSeconds: config.REFRESH_REUSE_GRACE_SECONDS,
             cookieSecure: config.COOKIE_SECURE,
             authenticate: authenticate,
         }),

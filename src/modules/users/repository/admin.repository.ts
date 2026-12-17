@@ -34,6 +34,11 @@ export const setStatus =
                 prisma.user.update({ where: { id: userId }, data: { status } }),
                 ...(status === 'ACTIVE'
                     ? []
-                    : [prisma.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })]),
+                    : [
+                          prisma.session.updateMany({
+                              where: { userId, revokedAt: null },
+                              data: { revokedAt: new Date(), revokedReason: 'ACCOUNT_STATUS' },
+                          }),
+                      ]),
             ]);
         };

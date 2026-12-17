@@ -15,16 +15,33 @@ const setup = () => {
 describe('logoutSession', () => {
     useFrozenTime();
 
-    it('revoca solo la sesión del token recibido, aunque el usuario tenga otras', async () => {
+    it('cierra la familia del token (login y rotaciones) y deja los otros dispositivos', async () => {
         const { store, logout } = setup();
         const user = store.addUser();
-        const pcId = store.seedSession(user.id, 'token-pc');
-        const movilId = store.seedSession(user.id, 'token-movil');
+        const pcA = store.seedSession(user.id, 'token-pc-a', { familyId: 'familia-pc' });
+        const pcB = store.seedSession(user.id, 'token-pc-b', { familyId: 'familia-pc' }); // hermana
+        const movilId = store.seedSession(user.id, 'token-movil', { familyId: 'familia-movil' });
 
-        await logout('token-pc');
+        await logout('token-pc-a');
 
-        expect(store.get(pcId)?.revokedAt).toEqual(NOW);
+        expect(store.get(pcA)).toMatchObject({ revokedAt: NOW, revokedReason: 'LOGOUT' });
+        expect(store.get(pcB)).toMatchObject({ revokedAt: NOW, revokedReason: 'LOGOUT' });
         expect(store.get(movilId)?.revokedAt).toBeNull();
+    });
+
+    it('con un token ya rotado también cierra la cadena activa de ese dispositivo', async () => {
+        const { store, logout } = setup();
+        const user = store.addUser();
+        store.seedSession(user.id, 'token-viejo', {
+            familyId: 'familia-pc',
+            revokedAt: new Date(NOW.getTime() - 60_000),
+            revokedReason: 'ROTATED',
+        });
+        const activaId = store.seedSession(user.id, 'token-actual', { familyId: 'familia-pc' });
+
+        await logout('token-viejo');
+
+        expect(store.get(activaId)).toMatchObject({ revokedAt: NOW, revokedReason: 'LOGOUT' });
     });
 
     it('pasa al repository el sha256 del token, nunca el token en claro', async () => {
@@ -46,7 +63,7 @@ describe('logoutSession', () => {
         expect(store.activeSessionsOf(user.id)).toHaveLength(1);
     });
 
-    it('repetir el logout es inocuo y no cambia la fecha de revocación', async () => {
+    it('repetir el logout es inocuo y no cambia la fecha ni el motivo de revocación', async () => {
         const { store, logout } = setup();
         const user = store.addUser();
         const id = store.seedSession(user.id, 'token-pc');
@@ -55,6 +72,6 @@ describe('logoutSession', () => {
         vi.setSystemTime(new Date(NOW.getTime() + 60_000));
         await logout('token-pc');
 
-        expect(store.get(id)?.revokedAt).toEqual(NOW);
+        expect(store.get(id)).toMatchObject({ revokedAt: NOW, revokedReason: 'LOGOUT' });
     });
 });

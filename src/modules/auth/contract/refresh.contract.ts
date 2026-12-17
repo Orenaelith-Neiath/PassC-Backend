@@ -2,11 +2,22 @@
 
 import type { ClientInfo, LoginSuccess, NewSession } from './login.contract.js';
 
+export type RevokeReason =
+    | 'ROTATED'
+    | 'LOGOUT'
+    | 'PASSWORD_CHANGED'
+    | 'REUSE_DETECTED'
+    | 'USER_REVOKED'
+    | 'ACCOUNT_STATUS';
+
 export interface StoredSession {
     id: string;
     userId: string;
+    familyId: string;
     expiresAt: Date;
     revokedAt: Date | null;
+    /** null = sesión activa, o cerrada antes de que existiera el motivo. */
+    revokedReason: RevokeReason | null;
     user: {
         uid: string;
         username: string;
@@ -17,10 +28,15 @@ export interface StoredSession {
 
 export type FindSession = (refreshTokenHash: string) => Promise<StoredSession | null>;
 
-/** Revoca la sesión vieja y crea la nueva en una sola transacción. Devuelve el id nuevo, o null si la vieja ya estaba revocada. */
-export type RotateSession = (oldSessionId: string, next: NewSession) => Promise<string | null>;
+/**
+ * Rota en una sola transacción: revoca la vieja (ROTATED) y crea la nueva en su misma familia.
+ * Si la vieja ya fue rotada hace menos de graceMs (reintento o dos pestañas a la vez), crea una sesión hermana
+ * sin tocar la vieja. Devuelve el id nuevo, o null si la vieja está cerrada por otro motivo o fuera de la ventana.
+ */
+export type RotateSession = (oldSessionId: string, next: NewSession, graceMs: number) => Promise<string | null>;
 
-export type RevokeUserSessions = (userId: string) => Promise<void>;
+/** Cierra todas las sesiones activas de una familia (un dispositivo: su login y sus rotaciones). */
+export type RevokeFamily = (familyId: string, reason: RevokeReason) => Promise<void>;
 
-/** null = token inválido, vencido, revocado o cuenta sin acceso (no se distingue a propósito). */
+/** null = token inválido, vencido, cerrado o cuenta sin acceso (no se distingue a propósito). */
 export type RefreshSession = (refreshToken: string, client: ClientInfo) => Promise<LoginSuccess | null>;

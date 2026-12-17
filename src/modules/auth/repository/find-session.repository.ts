@@ -11,8 +11,10 @@ export const findSession =
                 select: {
                     id: true,
                     userId: true,
+                    familyId: true,
                     expiresAt: true,
                     revokedAt: true,
+                    revokedReason: true,
                     user: { select: { uid: true, username: true, status: true, deletedAt: true } },
                 },
             });

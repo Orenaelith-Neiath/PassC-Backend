@@ -18,6 +18,8 @@ export type FindCredentials = (email: string) => Promise<Credentials | null>;
 
 export interface NewSession {
     userId: string;
+    /** Familia = un login en un dispositivo y sus rotaciones. Sin valor, la BD crea una familia nueva (login). */
+    familyId?: string;
     refreshTokenHash: string;
     ip?: string;
     userAgent?: string;

@@ -2,27 +2,44 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import type { SignAccessToken } from '../contract/login.contract.js';
-import type { FindSession, RefreshSession, RevokeUserSessions, RotateSession } from '../contract/refresh.contract.js';
+import type { FindSession, RefreshSession, RevokeFamily, RotateSession } from '../contract/refresh.contract.js';
 
 interface Deps {
     findSession: FindSession;
     rotateSession: RotateSession;
-    revokeUserSessions: RevokeUserSessions;
+    revokeFamily: RevokeFamily;
     signAccessToken: SignAccessToken;
     refreshTokenDays: number;
+    /** Segundos en que un refresh token recién rotado aún se acepta (reintentos y pestañas simultáneas). */
+    reuseGraceSeconds: number;
 }
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 export const refreshSession =
-    ({ findSession, rotateSession, revokeUserSessions, signAccessToken, refreshTokenDays }: Deps): RefreshSession =>
+    ({
+        findSession,
+        rotateSession,
+        revokeFamily,
+        signAccessToken,
+        refreshTokenDays,
+        reuseGraceSeconds,
+    }: Deps): RefreshSession =>
         async (token, { ip, userAgent }) => {
             const session = await findSession(sha256(token));
             if (!session) return null;
 
+            const graceMs = reuseGraceSeconds * 1000;
+
             if (session.revokedAt) {
-                await revokeUserSessions(session.userId); // token ya usado: posible robo, se cierran todas
-                return null;
+                // Cerrada a propósito (logout, cambio de contraseña, administración...): no sirve, sin castigar a nadie más.
+                if (session.revokedReason !== 'ROTATED') return null;
+                // Rotada hace tiempo y vuelve a aparecer: token robado. Se cierra solo la cadena de ese dispositivo.
+                if (Date.now() - session.revokedAt.getTime() > graceMs) {
+                    await revokeFamily(session.familyId, 'REUSE_DETECTED');
+                    return null;
+                }
+                // Rotada hace segundos: reintento o pestañas simultáneas. rotateSession lo resuelve con una sesión hermana.
             }
 
             const { user } = session;
@@ -30,13 +47,18 @@ export const refreshSession =
 
             const refreshToken = randomBytes(32).toString('base64url');
             const refreshExpiresAt = new Date(Date.now() + refreshTokenDays * 86_400_000);
-            const newSessionId = await rotateSession(session.id, {
-                userId: session.userId,
-                refreshTokenHash: sha256(refreshToken),
-                ip,
-                userAgent,
-                expiresAt: refreshExpiresAt,
-            });
+            const newSessionId = await rotateSession(
+                session.id,
+                {
+                    userId: session.userId,
+                    familyId: session.familyId,
+                    refreshTokenHash: sha256(refreshToken),
+                    ip,
+                    userAgent,
+                    expiresAt: refreshExpiresAt,
+                },
+                graceMs,
+            );
             if (!newSessionId) return null;
 
             return {

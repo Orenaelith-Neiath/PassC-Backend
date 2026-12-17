@@ -31,6 +31,7 @@ const schema = z
         JWT_AUDIENCE: z.string().min(1),
         ACCESS_TOKEN_EXPIRES_IN: z.string().regex(/^\d+[smhd]$/),
         REFRESH_TOKEN_EXPIRES_IN_DAYS: z.coerce.number().int().min(1).max(365),
+        REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).max(120).default(10),
         LOG_PRETTY: z.stringbool().default(false),
         COOKIE_SECURE: z.stringbool().default(true),
     })

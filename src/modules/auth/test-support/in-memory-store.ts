@@ -5,7 +5,13 @@ import type { CreateSession, FindCredentials, NewSession } from '../contract/log
 import type { RevokeSession } from '../contract/logout.contract.js';
 import type { GetCurrentUser } from '../contract/me.contract.js';
 import type { FindPasswordHash, UpdatePassword } from '../contract/password-change.contract.js';
-import type { FindSession, RevokeUserSessions, RotateSession, StoredSession } from '../contract/refresh.contract.js';
+import type {
+    FindSession,
+    RevokeFamily,
+    RevokeReason,
+    RotateSession,
+    StoredSession,
+} from '../contract/refresh.contract.js';
 import type { CreateUser } from '../contract/register.contract.js';
 import type { AuthRepositories } from '../contract/repositories.contract.js';
 import { fakeHash } from './fake-hasher.js';
@@ -22,7 +28,9 @@ export interface FakeUser {
 
 export interface FakeSession extends NewSession {
     id: string;
+    familyId: string;
     revokedAt: Date | null;
+    revokedReason: RevokeReason | null;
 }
 
 /** Independiente del código bajo prueba: así los tests comprueban el formato que de verdad se guarda (sha256 hex). */
@@ -56,15 +64,19 @@ export const createInMemoryStore = () => {
     const seedSession = (
         userId: string,
         token: string,
-        overrides: Partial<Pick<FakeSession, 'expiresAt' | 'revokedAt' | 'ip' | 'userAgent'>> = {},
+        overrides: Partial<
+            Pick<FakeSession, 'familyId' | 'expiresAt' | 'revokedAt' | 'revokedReason' | 'ip' | 'userAgent'>
+        > = {},
     ): string => {
         const id = `session-${++sessionSeq}`;
         sessions.set(id, {
             id,
             userId,
+            familyId: `family-${id}`,
             refreshTokenHash: sha256(token),
             expiresAt: new Date(Date.now() + 7 * DAY_MS),
             revokedAt: null,
+            revokedReason: null,
             ...overrides,
         });
         return id;
@@ -91,7 +103,8 @@ export const createInMemoryStore = () => {
 
     const createSession: CreateSession = async (data) => {
         const id = `session-${++sessionSeq}`;
-        sessions.set(id, { ...data, id, revokedAt: null });
+        // Sin familyId (login) la BD crea una familia nueva
+        sessions.set(id, { ...data, id, familyId: data.familyId ?? `family-${id}`, revokedAt: null, revokedReason: null });
         return id;
     };
 
@@ -102,29 +115,41 @@ export const createInMemoryStore = () => {
         return {
             id: session.id,
             userId: session.userId,
+            familyId: session.familyId,
             expiresAt: session.expiresAt,
             revokedAt: session.revokedAt,
+            revokedReason: session.revokedReason,
             user: { uid: user.uid, username: user.username, status: user.status, deletedAt: user.deletedAt },
         };
     };
 
-    const rotateSession: RotateSession = async (oldSessionId, next) => {
+    const rotateSession: RotateSession = async (oldSessionId, next, graceMs) => {
         const old = sessions.get(oldSessionId);
-        if (!old || old.revokedAt) return null; // misma condición que el updateMany real (revokedAt: null)
-        old.revokedAt = new Date();
+        if (!old) return null;
+        const now = new Date();
+        if (!old.revokedAt) {
+            old.revokedAt = now;
+            old.revokedReason = 'ROTATED';
+        } else {
+            // Misma regla que el repository real: solo se acepta si la rotaron hace muy poco (sesión hermana)
+            const recent = old.revokedReason === 'ROTATED' && now.getTime() - old.revokedAt.getTime() <= graceMs;
+            if (!recent) return null;
+        }
         return createSession(next);
     };
 
-    const revokeSession: RevokeSession = async (refreshTokenHash) => {
+    const revokeFamily: RevokeFamily = async (familyId, reason) => {
         for (const s of sessions.values()) {
-            if (s.refreshTokenHash === refreshTokenHash && !s.revokedAt) s.revokedAt = new Date();
+            if (s.familyId === familyId && !s.revokedAt) {
+                s.revokedAt = new Date();
+                s.revokedReason = reason;
+            }
         }
     };
 
-    const revokeUserSessions: RevokeUserSessions = async (userId) => {
-        for (const s of sessions.values()) {
-            if (s.userId === userId && !s.revokedAt) s.revokedAt = new Date();
-        }
+    const revokeSession: RevokeSession = async (refreshTokenHash) => {
+        const target = [...sessions.values()].find((s) => s.refreshTokenHash === refreshTokenHash);
+        if (target) await revokeFamily(target.familyId, 'LOGOUT');
     };
 
     const findCurrentUser: GetCurrentUser = async (userId) => {
@@ -143,7 +168,10 @@ export const createInMemoryStore = () => {
         const user = users.get(userId);
         if (user) user.passwordHash = passwordHash;
         for (const s of sessions.values()) {
-            if (s.userId === userId && !s.revokedAt && s.id !== keepSessionId) s.revokedAt = new Date();
+            if (s.userId === userId && !s.revokedAt && s.id !== keepSessionId) {
+                s.revokedAt = new Date();
+                s.revokedReason = 'PASSWORD_CHANGED';
+            }
         }
     };
 
@@ -168,7 +196,7 @@ export const createInMemoryStore = () => {
         createSession,
         findSession,
         rotateSession,
-        revokeUserSessions,
+        revokeFamily,
         revokeSession,
         findCurrentUser,
         findPasswordHash,
@@ -185,8 +213,8 @@ export const createInMemoryStore = () => {
         createSession,
         findSession,
         rotateSession,
+        revokeFamily,
         revokeSession,
-        revokeUserSessions,
         findCurrentUser,
         findPasswordHash,
         updatePassword,

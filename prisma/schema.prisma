@@ -22,6 +22,15 @@ enum Gender {
   NA
 }
 
+enum SessionRevokeReason {
+  ROTATED
+  LOGOUT
+  PASSWORD_CHANGED
+  REUSE_DETECTED
+  USER_REVOKED
+  ACCOUNT_STATUS
+}
+
 model User {
   id           String     @id @default(cuid(2))
   uid          String     @unique @db.VarChar(16)
@@ -41,18 +50,21 @@ model User {
 }
 
 model Session {
-  id               String    @id @default(cuid(2))
+  id               String               @id @default(cuid(2))
   userId           String
-  refreshTokenHash String    @unique
+  familyId         String               @default(dbgenerated("(gen_random_uuid())::text"))
+  refreshTokenHash String               @unique
   ip               String?
   userAgent        String?
-  createdAt        DateTime  @default(now())
+  createdAt        DateTime             @default(now())
   expiresAt        DateTime
   revokedAt        DateTime?
+  revokedReason    SessionRevokeReason?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([familyId])
   @@map("sessions")
 }
 

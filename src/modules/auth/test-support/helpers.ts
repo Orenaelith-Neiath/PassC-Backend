@@ -19,6 +19,11 @@ export const useFrozenTime = () => {
     });
 };
 
+/** Avanza el reloj congelado (solo con useFrozenTime activo). */
+export const advanceSeconds = (seconds: number) => {
+    vi.setSystemTime(new Date(Date.now() + seconds * 1000));
+};
+
 export const expectSuccess = <T>(value: T | null): T => {
     if (value === null) throw new Error('se esperaba un resultado y llegó null');
     return value;

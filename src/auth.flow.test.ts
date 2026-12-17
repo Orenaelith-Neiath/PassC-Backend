@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { authModule } from './modules/auth/index.js';
 import { fakeHasher } from './modules/auth/test-support/fake-hasher.js';
+import { advanceSeconds, useFrozenTime } from './modules/auth/test-support/helpers.js';
 import { createInMemoryStore } from './modules/auth/test-support/in-memory-store.js';
 import { createAuthenticate } from './plugins/authenticate.js';
 import cookiePlugin from './plugins/cookie.js';
@@ -16,6 +17,7 @@ const AUDIENCE = 'neiath';
 const EMAIL = 'ana@neiath.test';
 const PASSWORD = 'clave-larga-de-prueba';
 const BODY_MODE = { 'x-token-delivery': 'body' };
+const GRACE_SECONDS = 10;
 
 interface LoginBody {
     accessToken: string;
@@ -39,6 +41,7 @@ const build = async () => {
             hasher: fakeHasher,
             signAccessToken: (userId, sessionId) => app.jwt.sign({ sub: userId, sid: sessionId }),
             refreshTokenDays: 7,
+            reuseGraceSeconds: GRACE_SECONDS,
             cookieSecure: false,
             authenticate: createAuthenticate(store.isSessionActive),
         }),
@@ -88,6 +91,8 @@ const loginByCookie = async (app: FastifyInstance) => {
 };
 
 describe('auth: flujo HTTP', () => {
+    useFrozenTime();
+
     describe('modo cookie (navegador)', () => {
         it('login: refresh token solo en cookie httpOnly y access token en el cuerpo', async () => {
             const { app } = await build();
@@ -154,8 +159,6 @@ describe('auth: flujo HTTP', () => {
             expect((await me(app, accessToken)).statusCode).toBe(401);
         });
 
-        // Un refresh rechazado también limpia la cookie: es el mecanismo detrás del riesgo de las dos pestañas
-        // (si dos refresh simultáneos llegan en mal orden, el Set-Cookie de limpieza podría pisar la cookie nueva).
         it('refresh sin cookie o con una inventada: 401 y limpia la cookie', async () => {
             const { app } = await build();
 
@@ -168,17 +171,47 @@ describe('auth: flujo HTTP', () => {
             }
         });
 
-        it('reutilizar un refresh token ya rotado: 401 y no sirve nada de esa cadena', async () => {
+        it('reutilizar el token viejo pasada la ventana de gracia: 401 y cierra solo la cadena de ese dispositivo', async () => {
             const { app } = await build();
-            const first = await loginByCookie(app);
-            const rotated = await refreshByCookie(app, first.refresh);
-            const second = { accessToken: rotated.json<LoginBody>().accessToken, refresh: refreshValue(rotated) };
+            const pc = await loginByCookie(app);
+            const movil = await loginByCookie(app); // otro dispositivo
+            const rotated = await refreshByCookie(app, pc.refresh);
+            const pcNuevo = { accessToken: rotated.json<LoginBody>().accessToken, refresh: refreshValue(rotated) };
+            advanceSeconds(GRACE_SECONDS + 1);
 
-            const reuse = await refreshByCookie(app, first.refresh);
+            const reuse = await refreshByCookie(app, pc.refresh);
 
             expect(reuse.statusCode).toBe(401);
-            expect((await me(app, second.accessToken)).statusCode).toBe(401);
-            expect((await refreshByCookie(app, second.refresh)).statusCode).toBe(401);
+            expect((await me(app, pcNuevo.accessToken)).statusCode).toBe(401);
+            expect((await refreshByCookie(app, pcNuevo.refresh)).statusCode).toBe(401);
+            expect((await me(app, movil.accessToken)).statusCode).toBe(200); // el otro dispositivo sigue vivo
+        });
+
+        it('dos refresh seguidos con el mismo token (reintento o dos pestañas): los dos funcionan', async () => {
+            const { app } = await build();
+            const first = await loginByCookie(app);
+
+            const a = await refreshByCookie(app, first.refresh);
+            const b = await refreshByCookie(app, first.refresh);
+
+            expect(a.statusCode).toBe(200);
+            expect(b.statusCode).toBe(200);
+            expect(refreshValue(a)).not.toBe(refreshValue(b));
+            expect((await me(app, a.json<LoginBody>().accessToken)).statusCode).toBe(200);
+            expect((await me(app, b.json<LoginBody>().accessToken)).statusCode).toBe(200);
+        });
+
+        it('tras un logout, reintentar con ese refresh token da 401 y no cierra otro dispositivo', async () => {
+            const { app } = await build();
+            const pc = await loginByCookie(app);
+            const movil = await loginByCookie(app);
+            await logoutByCookie(app, pc.refresh);
+            advanceSeconds(GRACE_SECONDS + 1);
+
+            const res = await refreshByCookie(app, pc.refresh);
+
+            expect(res.statusCode).toBe(401);
+            expect((await me(app, movil.accessToken)).statusCode).toBe(200);
         });
     });
 

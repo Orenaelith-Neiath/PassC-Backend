@@ -24,12 +24,21 @@ export interface AuthDeps {
     hasher: PasswordHasher;
     signAccessToken: SignAccessToken;
     refreshTokenDays: number;
+    reuseGraceSeconds: number;
     cookieSecure: boolean;
     authenticate: preHandlerAsyncHookHandler;
 }
 
 export const authModule =
-    ({ repositories: repo, hasher, signAccessToken, refreshTokenDays, cookieSecure, authenticate }: AuthDeps) =>
+    ({
+        repositories: repo,
+        hasher,
+        signAccessToken,
+        refreshTokenDays,
+        reuseGraceSeconds,
+        cookieSecure,
+        authenticate,
+    }: AuthDeps) =>
         async (app: FastifyInstance) => {
             const register = registerUser({ createUser: repo.createUser, hasher });
             const login = loginUser({
@@ -42,9 +51,10 @@ export const authModule =
             const refresh = refreshSession({
                 findSession: repo.findSession,
                 rotateSession: repo.rotateSession,
-                revokeUserSessions: repo.revokeUserSessions,
+                revokeFamily: repo.revokeFamily,
                 signAccessToken,
                 refreshTokenDays,
+                reuseGraceSeconds,
             });
             const logout = logoutSession({ revokeSession: repo.revokeSession });
             const change = changePassword({
