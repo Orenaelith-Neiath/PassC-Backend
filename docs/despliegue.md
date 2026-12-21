@@ -19,10 +19,11 @@ Se validan al arrancar (`src/plugins/env.ts`); si falta alguna o es inválida, e
 | `JWT_AUDIENCE` | sí | Valor del claim `aud` |
 | `ACCESS_TOKEN_EXPIRES_IN` | sí | Número y unidad `s`, `m`, `h` o `d` (ej. `15m`) |
 | `REFRESH_TOKEN_EXPIRES_IN_DAYS` | sí | Entre 1 y 365 |
+| `REFRESH_REUSE_GRACE_SECONDS` | no (10) | Entre 0 y 120. Segundos en que un refresh token recién rotado aún se acepta (reintentos y pestañas simultáneas); pasado ese tiempo, reutilizarlo cierra la familia de ese dispositivo |
 | `LOG_PRETTY` | no (false) | `true` en desarrollo |
 | `OWNER_EMAIL`, `OWNER_PASSWORD` | solo para `npm run seed` | Borrar `OWNER_PASSWORD` después del seed |
 
-Reglas: los secretos solo van en `.env` (permisos 600, fuera de git). Nunca se duplican en `environment:` de `docker-compose.yml`, porque ese bloque gana sobre `.env`.
+Reglas: los secretos solo van en `.env` (permisos 600, fuera de git). Nunca se duplican en `environment:` de `docker-compose.yml`, porque ese bloque gana sobre `.env`. No dejes copias del `.env` (como `.env.bak`) en el servidor ni contraseñas escritas en comandos de la terminal.
 
 ## Claves JWT
 
@@ -35,7 +36,7 @@ Reglas: los secretos solo van en `.env` (permisos 600, fuera de git). Nunca se d
 - `Dockerfile` multi-etapa: dependencias, compilación, dependencias de producción y una imagen `runtime` con usuario `node` y `HEALTHCHECK`.
 - `docker-compose.yml`: el servicio `migrate` ejecuta `prisma migrate deploy` y termina; `app` solo arranca si `migrate` terminó bien.
 - `app` va endurecida: sistema de archivos de solo lectura, sin capacidades, `no-new-privileges`, logs rotados y puerto publicado solo en `127.0.0.1:3000`.
-- Las imágenes se etiquetan con `PASSC_VERSION`: `passc:1.1.0` y `passc-migrate:1.1.0`.
+- Las imágenes se etiquetan con `PASSC_VERSION` (por ejemplo `passc:1.2.0` y `passc-migrate:1.2.0`).
 - PostgreSQL corre en el host, fuera de Docker.
 
 ## Producción
@@ -87,7 +88,9 @@ cd /opt/passc && docker compose logs app --tail 50
 git -C /opt/passc describe --tags             # versión instalada
 ```
 
+Comandos manuales de compose: indica siempre la versión instalada, por ejemplo `PASSC_VERSION=1.2.0 docker compose run --rm migrate`. Sin esa variable compose usa la etiqueta `latest`, que puede ser una imagen antigua sin las migraciones nuevas (dirá "No pending migrations" aunque falten). `docker compose run --build` reconstruye la imagen.
+
 ## Notas
 
-- Las migraciones de Prisma se aplican al arrancar y no se deshacen con el rollback de código: deben ser compatibles hacia atrás.
+- Las migraciones de Prisma se aplican en cada despliegue, antes de que arranque `app`, y no se deshacen con el rollback de código: deben ser compatibles hacia atrás.
 - Pendiente recomendado: copias periódicas con `pg_dump` antes de cada despliegue.

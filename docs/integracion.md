@@ -8,6 +8,7 @@ PassC autentica a los usuarios de todo el ecosistema Neiath y emite los tokens. 
 2. El cliente llama al backend X con `Authorization: Bearer <accessToken>`.
 3. El backend X verifica el token con el JWKS de PassC y lee `sub`.
 4. X busca a ese usuario en su propia base (por `sub`) y aplica sus propios roles.
+5. Si X necesita datos del perfil (nombre, correo), los pide a PassC (ver «Datos del usuario»); no los guarda.
 
 ## Datos de configuración del backend X
 
@@ -35,7 +36,8 @@ Payload:
 ```
 
 - `sub` es el id interno e inmutable del usuario: **es la llave que X debe guardar**. `uid` y `username` los puede cambiar el usuario y nunca deben usarse como llave.
-- `sid` identifica la sesión de PassC.
+- `sid` identifica la sesión de PassC y **cambia en cada refresh**: X no debe guardarlo ni usarlo como llave.
+- El token va firmado, no cifrado: cualquiera que lo tenga puede leer `sub` y `sid`. Por eso no lleva correo, username ni roles.
 
 ## Qué debe comprobar X (todo es obligatorio)
 
@@ -70,6 +72,19 @@ export async function verifyPassCToken(token: string) {
 }
 ```
 
+## Datos del usuario
+
+El token solo trae `sub` y `sid`. Hoy X puede pedir los datos a PassC reenviando el mismo access token del usuario:
+
+| Ruta | Devuelve |
+| --- | --- |
+| `GET /auth/me` | `uid`, `username`, `email` |
+| `GET /users/me` | `uid`, `username`, `realName`, `alias`, `birthDate`, `gender`, `description`, `profileImage` |
+
+X no debe guardar esos datos: guarda solo `sub` y los pide cuando los necesite.
+
+Mientras la audiencia sea compartida, reenviar el token da a X los mismos permisos que tiene el usuario sobre PassC (por ejemplo, cambiar su perfil o cerrar sus sesiones). Hazlo solo desde backends propios y de confianza. Un endpoint de perfil por `sub` con credencial de servicio está pendiente y lo reemplazará.
+
 ## Clientes
 
 - **Navegador**: el refresh token va en una cookie httpOnly; el código del cliente no necesita tocarlo.
@@ -78,6 +93,6 @@ export async function verifyPassCToken(token: string) {
 ## Limitaciones actuales
 
 - **Revocación**: X verifica de forma local, así que un logout o una sesión cerrada en PassC tarda hasta 15 minutos (lo que queda de vida del access token) en notarse en X.
-- **Perfil**: no existe todavía un endpoint para que X pida el perfil (username, alias) de un `sub`; el token solo trae `sub` y `sid`.
+- **Perfil**: no existe todavía un endpoint para que X pida el perfil de un `sub` con credencial de servicio; mientras tanto, ver «Datos del usuario».
 - **Audiencia**: `neiath` es compartida por todo el ecosistema.
 - **Clave de firma**: hay una sola y no hay rotación implementada. El JWKS ya es una lista y cada token lleva `kid`, así que X debe elegir la clave por `kid` y volver a descargar el JWKS si aparece un `kid` desconocido. Cambiar la clave invalida todos los access tokens vigentes; los clientes se renuevan con su refresh token.
