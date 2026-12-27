@@ -1,6 +1,6 @@
 {
   "name": "passc",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Backend de autenticacion y gestion de usuarios.",
   "keywords": [
     "autenticacion"
