@@ -8,6 +8,7 @@ import cookie from './cookie.js';
 import jwt from './jwt.js';
 
 export { loggerOptions } from './logger.js';
+export { trustedProxies } from './trust-proxy.js';
 export { passwordHasher } from './argon.js';
 
 import errorHandler from './error-handler.js';

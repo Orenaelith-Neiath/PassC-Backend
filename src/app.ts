@@ -7,7 +7,7 @@ import { usersModule } from './modules/users/index.js';
 import { rolesModule, hasPermission, userRank } from './modules/roles/index.js';
 import { sessionsModule, isSessionActive } from './modules/sessions/index.js';
 import type { Env } from './plugins/env.js';
-import { registerPlugins, loggerOptions, passwordHasher, createAuthorize, createAuthenticate, publicJwks } from './plugins/plugins.js';
+import { registerPlugins, loggerOptions, trustedProxies, passwordHasher, createAuthorize, createAuthenticate, publicJwks } from './plugins/plugins.js';
 import { jwksModule } from './modules/jwks/index.js';
 
 
@@ -15,7 +15,7 @@ import { jwksModule } from './modules/jwks/index.js';
 const SCOPE = 'passc';
 
 export async function buildApp(config: Env) {
-    const app = Fastify({ logger: loggerOptions(config.LOG_PRETTY), trustProxy: config.TRUST_PROXY });
+    const app = Fastify({ logger: loggerOptions(config.LOG_PRETTY), trustProxy: trustedProxies(config.TRUST_PROXY) });
     app.removeContentTypeParser('text/plain');
     await registerPlugins(app, config);
     const authenticate = createAuthenticate(isSessionActive(app.prisma));

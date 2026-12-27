@@ -8,7 +8,7 @@ Se validan al arrancar (`src/plugins/env.ts`); si falta alguna o es inválida, e
 | --- | --- | --- |
 | `PORT` | no (3000) | Puerto |
 | `HOST` | no (127.0.0.1) | En Docker, el compose lo fija en 0.0.0.0 |
-| `TRUST_PROXY` | no (false) | `true` solo detrás del túnel |
+| `TRUST_PROXY` | no (false) | `true` solo detrás del túnel. Confía únicamente en proxys locales (cloudflared y Docker) para leer la IP del cliente |
 | `METRICS_ENABLED` | no (false) | Activa las métricas |
 | `DATABASE_URL` | sí | Cadena `postgres://` o `postgresql://` |
 | `CORS_ORIGINS` | sí | Orígenes permitidos, separados por coma, sin barra final |
